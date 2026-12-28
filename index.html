@@ -2,21 +2,13 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <!-- 1. Remove viewport-fit=cover so iOS starts the page BELOW the status bar -->
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <title>NIWA Modular Portal | Management System</title>
 
- <!-- PWA Manifest & Theme -->
+  <!-- PWA Manifest & Theme -->
   <link rel="manifest" href="./manifest.json">
   <meta name="theme-color" content="#0F3E36">
 
-   <!-- 2. Use solid status bar (never translucent) -->
-  <meta name="apple-mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-status-bar-style" content="black">
-  <meta name="apple-mobile-web-app-title" content="NIWA Portal">
-  
-
-  
   <!-- iOS Safari PWA Support -->
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black">
@@ -30,7 +22,7 @@
       margin: 0;
       padding: 0;
     }
-   html, body {
+    html, body {
       width: 100%;
       height: 100%;
       overflow: hidden;
@@ -88,12 +80,42 @@
       font-size: 14px;
       cursor: pointer;
     }
+    /* Security Warning Toast */
+    #securityToast {
+      position: fixed;
+      top: 20px;
+      left: 50%;
+      transform: translateX(-50%) translateY(-20px);
+      z-index: 9999;
+      background: #991b1b;
+      color: #ffffff;
+      padding: 12px 20px;
+      border-radius: 10px;
+      border: 1px solid #f87171;
+      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.35);
+      font-size: 13px;
+      font-weight: 600;
+      text-align: center;
+      max-width: 90%;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.25s ease, transform 0.25s ease;
+    }
+    #securityToast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
     @keyframes spin {
       to { transform: rotate(360deg); }
     }
   </style>
 </head>
 <body>
+
+  <!-- Security Warning Toast -->
+  <div id="securityToast" role="alert">
+    Action disabled: Developer tools and right-click are restricted on NIWA Modular Portal.
+  </div>
 
   <!-- Splash Loader -->
   <div id="loader" class="overlay">
@@ -124,6 +146,39 @@
       const frame = document.getElementById('appFrame');
       const loader = document.getElementById('loader');
       const offlineOverlay = document.getElementById('offlineOverlay');
+      const securityToast = document.getElementById('securityToast');
+      let toastTimer = null;
+
+      function showWarning(message) {
+        if (message) securityToast.textContent = message;
+        securityToast.classList.add('show');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(function () {
+          securityToast.classList.remove('show');
+        }, 3000);
+      }
+
+      // Block Right-Click
+      document.addEventListener('contextmenu', function (e) {
+        e.preventDefault();
+        showWarning('Right-click is disabled on NIWA Modular Portal.');
+      });
+
+      // Block F12 & DevTools / View-Source Shortcuts
+      document.addEventListener('keydown', function (e) {
+        const key = e.key ? e.key.toLowerCase() : '';
+        const isF12 = e.key === 'F12' || e.keyCode === 123;
+        const isDevToolsCombo =
+          (e.ctrlKey || e.metaKey) && e.shiftKey && (key === 'i' || key === 'j' || key === 'c');
+        const isViewSource = (e.ctrlKey || e.metaKey) && key === 'u';
+
+        if (isF12 || isDevToolsCombo || isViewSource) {
+          e.preventDefault();
+          e.stopPropagation();
+          showWarning('Developer tools are restricted on NIWA Modular Portal.');
+          return false;
+        }
+      });
 
       function showOffline() {
         offlineOverlay.style.display = 'flex';
