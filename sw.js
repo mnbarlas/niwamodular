@@ -1,4 +1,4 @@
-const CACHE_NAME = 'finance-pwa-shell-v1';
+const CACHE_NAME = 'niwa-modular-pwa-shell-v1';
 const SHELL_ASSETS = [
   './',
   './index.html',
