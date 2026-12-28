@@ -3,8 +3,19 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-  <title>NIWA Modular Portal | Management System</title>
-  <link rel="icon" type="image/png" href="https://lh3.googleusercontent.com/d/1GDj1YgK1XtSKqrqSMlDX3i1pfX3THoAf=w160">
+  <title>Personal Finance Manager</title>
+
+  <!-- PWA Manifest & Theme -->
+  <link rel="manifest" href="./manifest.json">
+  <meta name="theme-color" content="#0F3E36">
+
+  <!-- iOS Safari PWA Support -->
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Finance">
+  <link rel="apple-touch-icon" href="./icon-192.png">
+  <link rel="icon" type="image/png" href="./icon-192.png">
+
   <style>
     * {
       box-sizing: border-box;
@@ -29,7 +40,7 @@
       display: block;
       background: #0B1514;
     }
-    #loader {
+    .overlay {
       position: fixed;
       inset: 0;
       z-index: 10;
@@ -38,11 +49,13 @@
       align-items: center;
       justify-content: center;
       gap: 14px;
+      padding: 24px;
+      text-align: center;
       background: #0F3E36;
       color: #ffffff;
       transition: opacity 0.3s ease;
     }
-    #loader.fade-out {
+    .overlay.hidden {
       opacity: 0;
       pointer-events: none;
     }
@@ -54,11 +67,22 @@
       border-radius: 50%;
       animation: spin 0.8s linear infinite;
     }
-    .loader-text {
-      font-size: 13px;
+    .status-text {
+      font-size: 14px;
       font-weight: 600;
-      letter-spacing: 0.04em;
+      letter-spacing: 0.03em;
       color: #ccfbf1;
+    }
+    .retry-btn {
+      margin-top: 8px;
+      padding: 10px 20px;
+      border: none;
+      border-radius: 8px;
+      background: #f59e0b;
+      color: #0B1514;
+      font-weight: 700;
+      font-size: 14px;
+      cursor: pointer;
     }
     @keyframes spin {
       to { transform: rotate(360deg); }
@@ -67,35 +91,75 @@
 </head>
 <body>
 
-  <div id="loader">
+  <!-- Splash Loader -->
+  <div id="loader" class="overlay">
     <div class="spinner"></div>
-    <div class="loader-text">Loading NIWA Modular Portal...</div>
+    <div class="status-text">Loading Personal Finance...</div>
   </div>
 
+  <!-- Offline Fallback -->
+  <div id="offlineOverlay" class="overlay hidden" style="display: none;">
+    <div class="status-text">No internet connection.</div>
+    <div style="font-size: 13px; color: #99f6e4;">Reconnect to load your finance dashboard.</div>
+    <button class="retry-btn" onclick="window.location.reload()">Retry</button>
+  </div>
+
+  <!-- GAS Web App Iframe -->
   <iframe
     id="appFrame"
     src="about:blank"
-    title="NIWA Modular Management System"
+    title="Personal Finance Manager"
     allow="clipboard-write; clipboard-read"
     allowfullscreen>
   </iframe>
 
   <script>
     (function () {
-      const GAS_APP_URL = 'https://script.google.com/macros/s/AKfycbxNJvhQ-POKhR6-NcR0cM_I9mRTNbMegbGZctL7cPafHg3bhtvoIomNzFQiUY7Cltn1/exec';
+      // 1. Replace with your deployed GAS Web App /exec URL
+      const GAS_APP_URL = 'https://script.google.com/macros/s/YOUR_DEPLOYMENT_ID/exec';
+
       const frame = document.getElementById('appFrame');
       const loader = document.getElementById('loader');
+      const offlineOverlay = document.getElementById('offlineOverlay');
 
-      // Forward any query parameters (e.g., ?s=TOKEN) to the GAS Web App
-      const query = window.location.search || '';
-      frame.src = GAS_APP_URL + query;
+      function showOffline() {
+        offlineOverlay.style.display = 'flex';
+        offlineOverlay.classList.remove('hidden');
+      }
+
+      function loadApp() {
+        if (!navigator.onLine) {
+          showOffline();
+          return;
+        }
+        const query = window.location.search || '';
+        frame.src = GAS_APP_URL + query;
+      }
 
       frame.addEventListener('load', function () {
-        loader.classList.add('fade-out');
-        setTimeout(function () {
-          loader.style.display = 'none';
-        }, 350);
+        if (frame.src !== 'about:blank') {
+          loader.classList.add('hidden');
+          setTimeout(function () {
+            loader.style.display = 'none';
+          }, 350);
+        }
       });
+
+      window.addEventListener('offline', showOffline);
+      window.addEventListener('online', function () {
+        window.location.reload();
+      });
+
+      // 2. Register Service Worker for PWA installability
+      if ('serviceWorker' in navigator) {
+        window.addEventListener('load', function () {
+          navigator.serviceWorker.register('./sw.js').catch(function (err) {
+            console.warn('Service Worker registration failed:', err);
+          });
+        });
+      }
+
+      loadApp();
     })();
   </script>
 
