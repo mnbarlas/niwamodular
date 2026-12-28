@@ -1,7 +1,7 @@
 {
-  "name": "Personal Finance Manager",
-  "short_name": "Finance",
-  "description": "Personal finance and wealth tracking dashboard.",
+  "name": "NIWA Modular Portal",
+  "short_name": "NIWA Portal",
+  "description": "NIWA Modular Management System",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
