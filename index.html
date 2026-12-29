@@ -2,6 +2,9 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
+  <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+  <meta http-equiv="Pragma" content="no-cache">
+  <meta http-equiv="Expires" content="0">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <title>NIWA Modular Portal | Management System</title>
 
@@ -149,6 +152,11 @@
       const securityToast = document.getElementById('securityToast');
       let toastTimer = null;
 
+      let refreshing = false;
+      const hadController = Boolean(
+        'serviceWorker' in navigator && navigator.serviceWorker.controller
+      );
+
       function showWarning(message) {
         if (message) securityToast.textContent = message;
         securityToast.classList.add('show');
@@ -190,9 +198,16 @@
           showOffline();
           return;
         }
-        // Forward any query parameters (e.g., ?s=TOKEN) to the GAS Web App
-        const query = window.location.search || '';
-        frame.src = GAS_APP_URL + query;
+        // Forward any query parameters (e.g., ?s=TOKEN) and append a cache-buster
+        const targetUrl = new URL(GAS_APP_URL);
+        if (window.location.search) {
+          const incomingParams = new URLSearchParams(window.location.search);
+          incomingParams.forEach(function (value, key) {
+            targetUrl.searchParams.set(key, value);
+          });
+        }
+        targetUrl.searchParams.set('_cb', String(Date.now()));
+        frame.src = targetUrl.toString();
       }
 
       frame.addEventListener('load', function () {
@@ -204,17 +219,49 @@
         }
       });
 
+      // Reload if restored from mobile/Safari back-forward cache
+      window.addEventListener('pageshow', function (event) {
+        if (event.persisted) {
+          window.location.reload();
+        }
+      });
+
       window.addEventListener('offline', showOffline);
       window.addEventListener('online', function () {
         window.location.reload();
       });
 
-      // Register Service Worker for PWA installability
+      // Register Service Worker and reload automatically when an update activates
       if ('serviceWorker' in navigator) {
+        navigator.serviceWorker.addEventListener('controllerchange', function () {
+          if (!hadController || refreshing) return;
+          refreshing = true;
+          window.location.reload();
+        });
+
         window.addEventListener('load', function () {
-          navigator.serviceWorker.register('./sw.js').catch(function (err) {
-            console.warn('Service Worker registration failed:', err);
-          });
+          navigator.serviceWorker
+            .register('./sw.js', { updateViaCache: 'none' })
+            .then(function (registration) {
+              registration.update().catch(function () {});
+
+              if (registration.waiting && hadController) {
+                registration.waiting.postMessage({ type: 'SKIP_WAITING' });
+              }
+
+              registration.addEventListener('updatefound', function () {
+                const newWorker = registration.installing;
+                if (!newWorker) return;
+                newWorker.addEventListener('statechange', function () {
+                  if (newWorker.state === 'installed' && navigator.serviceWorker.controller) {
+                    newWorker.postMessage({ type: 'SKIP_WAITING' });
+                  }
+                });
+              });
+            })
+            .catch(function (err) {
+              console.warn('Service Worker registration failed:', err);
+            });
         });
       }
 
